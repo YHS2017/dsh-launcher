@@ -2,9 +2,16 @@
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { ensureUnpackedDsh } from './ensure-unpacked-dsh.mjs'
 
 const exe = process.argv[2]
+try {
+  ensureUnpackedDsh(dirname(exe))
+} catch (error) {
+  console.error(`✗ ${error.message}`)
+  process.exit(1)
+}
 const logFile = join(process.env.APPDATA ?? homedir(), 'dsh-launcher', 'logs', 'launcher.log')
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const readLog = () => (existsSync(logFile) ? readFileSync(logFile, 'utf8') : '')

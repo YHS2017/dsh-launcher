@@ -10,9 +10,16 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { ensureUnpackedDsh } from './ensure-unpacked-dsh.mjs'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const unpacked = join(root, 'release', 'win-unpacked')
+try {
+  ensureUnpackedDsh(unpacked)
+} catch (error) {
+  console.error(`✗ ${error.message}`)
+  process.exit(1)
+}
 const bin = join(unpacked, 'bin')
 const shim = join(bin, 'dsh.cmd')
 
@@ -28,7 +35,7 @@ if (!existsSync(unpacked)) {
 }
 
 // ---- 文件在位 ----
-for (const f of ['dsh.cmd', 'dsh-cli.mjs', 'path-setup.ps1']) {
+for (const f of ['dsh.cmd', 'dsh-cli.mjs', 'path-setup.ps1', 'install-dsh.ps1']) {
   check(`bin/${f} 在位`, existsSync(join(bin, f)))
 }
 if (!ok) process.exit(1)

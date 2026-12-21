@@ -4,8 +4,16 @@
 // dsh 照常启动，只有 window.launcher 为 undefined，于是设置页、日志页、
 // 关于页、更新功能全部失灵。只看主进程日志是发现不了的。
 import { spawn } from 'node:child_process'
+import { dirname } from 'node:path'
+import { ensureUnpackedDsh } from './ensure-unpacked-dsh.mjs'
 
 const exe = process.argv[2]
+try {
+  ensureUnpackedDsh(dirname(exe))
+} catch (error) {
+  console.error(`✗ ${error.message}`)
+  process.exit(1)
+}
 const port = Number(process.argv[3] ?? 9455)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 

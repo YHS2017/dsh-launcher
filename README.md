@@ -2,7 +2,7 @@
 
 基于 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 构建的非官方 Windows 桌面客户端。与 DeepSeek 官方无从属或授权关系。
 
-装完即用：安装包内置 Node 运行时与 dsh 副本，无需预装 Node，无需命令行，断网也能启动。
+装完即用：安装包内置 Node 运行时；安装时会从 npm 在线获取最新版 dsh（可选择国内镜像加速），装好后无需预装 Node、无需命令行，断网也能启动。首次安装需要网络。
 
 ## 功能
 
@@ -10,6 +10,7 @@
 - 托盘驻留：关掉窗口后台任务继续运行
 - 双更新通道：稳定版（npm `latest`）与预览版（npm `next`，跟随上游 master）
 - 更新失败或新版本起不来时自动退回内置版本
+- 安装时可选下载源：npm 官方源或国内 npmmirror 镜像（默认勾选国内加速）
 - 日志面板与设置页
 
 ## 界面入口
@@ -26,7 +27,7 @@
 
 ### 更新 dsh 版本
 
-菜单「启动器 → 检查更新…」，或「设置…」里拉到最下面的「更新」区块。那里可以切换更新通道（稳定版 / 预览版）、检查并安装新版本、或回退到安装包自带的内置版本。
+菜单「启动器 → 检查更新…」，或「设置…」里拉到最下面的「更新」区块。那里可以切换更新通道（稳定版 / 预览版）、检查并安装新版本、或回退到安装时下载的内置版本。
 
 更新不自动进行。装下来的运行时放在 `%APPDATA%\dsh-launcher\dsh-runtime`；内置那份始终只读，新版本起不来时会自动退回它。
 
@@ -58,11 +59,13 @@ dsh --version
 
 ```sh
 npm install                 # 国内网络请先确认 .npmrc 中的二进制镜像配置
-npm run prepare:resources   # 下载内置 Node 与 dsh，首次需要数分钟
+npm run prepare:resources   # 下载内置 Node，并拉取开发用 dsh 副本，首次需要数分钟
 npm run dev
 ```
 
 仓库内的 `.npmrc` 把 Electron 与 electron-builder 的二进制指向了 npmmirror 镜像。缺少这项配置时，二进制会去 GitHub 下载并在国内网络下长时间卡死。
+
+`pack` 产出的安装包只带 Node 运行时，不带 `resources/dsh-bundled`；开发用的那份 dsh 副本由 `npm run fetch:dsh` 拉到 `resources/dsh-bundled`，供 `npm run dev` 和本地校验使用。安装器会在安装时自己在线下载 dsh。
 
 常用命令：
 
@@ -76,7 +79,7 @@ npm run pack    # 产出 NSIS 安装包到 release/
 ### 打包
 
 ```sh
-npm run pack       # 完整 NSIS 安装包，约 2 分半
+npm run pack       # 完整 NSIS 安装包，约 1 分钟
 npm run pack:dir   # 只出目录、不压缩，迭代时用
 ```
 
@@ -88,15 +91,17 @@ npm run pack:dir   # 只出目录、不压缩，迭代时用
 
 **不要给它加 `detached`。** 曾经那样做过（子进程 stdio 指向文件描述符、独立进程组），解耦是达到了，但 Windows 上 `detached` 等于 `DETACHED_PROCESS`——子进程没有控制台，npm 起 `cmd.exe` 时会另开一个新控制台，而输出全进了文件，于是弹出一个**空白的命令行窗口**。用户不知道那是什么，一关就把打包整棵树带走。不 detached 就没有这个窗口。代价是打包不再能在脚本被杀之后继续跑——停掉命令就该停掉打包，这是想要的行为。
 
-### 为什么 extraResources 要排掉那么多文件
+### 安装时获取 dsh
 
-`resources/dsh-bundled` 源树有 43399 个文件。其中约三分之二是 sourcemap、TypeScript 类型声明与源码、文档和测试目录，Node 运行期一律不读。`electron-builder.yml` 把它们排掉后，装进包里的只剩 **14638 个文件（426MB）**——少 28761 个、234MB。这里的收益主要不是体积而是**文件数**，因为每个文件的写入都要单独过一遍实时杀毒。
+安装包不再内置 dsh 的依赖树（上游 `@deepseek-ai/dsh` 的生产依赖约 660MB、4.3 万个文件，内置会让安装包膨胀到 245MB）。安装包只内置 Node 运行时与壳；dsh 由安装器在安装时用内置 Node/npm 在线安装最新版：
 
-许可证文件必须留：依赖树里的 MIT/BSD/Apache 都要求再分发时附上全文与版权声明。`!**/*.md` 会连 `LICENSE.md` 一起排掉，所以 filter 末尾有一条把 `LICENSE`/`LICENCE`/`COPYING`/`NOTICE` 捞回来——electron-builder 的 filter 是后面的模式可以翻转前面的结论，那条的位置不能往前挪。
+- 目录选择页之后有一个「国内加速」勾选框，默认勾选：勾选时从 `https://registry.npmmirror.com` 拉取，不勾选则从 npm 官方源 `https://registry.npmjs.org` 拉取。
+- 实际下载由 [build/bin/install-dsh.ps1](build/bin/install-dsh.ps1) 完成：清空旧目录、`npm install @deepseek-ai/dsh@latest --omit=dev --no-audit --no-fund --registry=...`、校验 `lib/bin.js` 存在，失败则清理半成品并让安装器报错退出。
+- 下载目标仍是安装目录下的 `resources/dsh-bundled`，因此运行时解析、更新副本、回退逻辑均不变；卸载时随安装目录一起删除。
+- 静默安装（`/S`）没有页面可勾选，默认使用国内镜像。
+- `electron-builder.yml` 的 `extraResources` 不再包含 `dsh-bundled`；`npm run check:installer` 会校验自定义页、两个下载源、`install-dsh.ps1` 均已编入，并确认解压产物里没有 dsh 副本。
 
-排 `*.ts` 这一条值得留个记录：Node 24 默认开启类型擦除，是能直接跑 `.ts` 的。已核对依赖树里 816 个 `package.json`，指向 `.ts` 的入口只出现在 `browser` 字段（bundler 约定，Node 不读）和 `source`／`@zod/source` 之类自定义 export 条件里（Node 不激活），解析一律落到编译后的 JS。
-
-**按目录名排除有个坑**：`node_modules` 下同名的目录既可能是包内的测试目录，也可能正好是一个真实依赖包。`spec` 就踩过——`@standard-schema/spec` 是真实依赖，`!**/spec/**` 把它整个清空（只剩被许可证规则捞回的 `LICENSE`），而打包零报错、体积正常、`dsh --version` 也照常通过，只有运行到用它的代码路径才会炸。这类错误由 `npm run check:bundled-dsh` 的第 4 项拦住，判据是「每个包目录都必须还有 `package.json`」。
+代价是安装过程必须联网；且安装后的完整依赖树包含 sourcemap、类型声明、文档和测试目录（约 4.3 万个文件），磁盘占用比此前裁剪过的内置副本大。本地 `pack:dir` 产出的 `release/win-unpacked` 不含 dsh，运行校验脚本时会临时用目录联接指向开发期的 `resources/dsh-bundled`。
 
 另有一项与本仓库无关但会显著拖慢的因素：Windows Defender 实时保护会逐个扫描每个写入文件。把项目目录加进排除列表可以明显提速，需要管理员权限，由使用者自行决定。
 
@@ -114,7 +119,7 @@ npm run check:artifacts
 npm run verify:all
 ```
 
-它覆盖五项：运行行为（启动、崩溃重启、无残留、端口分配）、单实例、preload 与 IPC 是否生效、内置 dsh 副本裁剪后是否完好、自定义安装逻辑是否真的编进了安装包。后三项都属于**静默失效**——不报错、能装能用，只有主动探测才发现，所以固化成了脚本。
+它覆盖五项：运行行为（启动、崩溃重启、无残留、端口分配）、单实例、preload 与 IPC 是否生效、命令行入口、自定义安装逻辑（含安装时下载 dsh 与不再内置 dsh 副本）是否真的编进了安装包。后两项都属于**静默失效**——不报错、能装能用，只有主动探测才发现，所以固化成了脚本。
 
 ## 许可
 
