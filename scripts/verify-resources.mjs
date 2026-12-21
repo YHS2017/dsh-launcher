@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
+const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+const expectedNode = `v${manifest.dshLauncher.nodeVersion}`
 const nodeExe = join(root, 'resources', 'runtime', 'node', 'node.exe')
 const npmCli = join(root, 'resources', 'runtime', 'node', 'node_modules', 'npm', 'bin', 'npm-cli.js')
 const dshRoot = join(root, 'resources', 'dsh-bundled', 'node_modules', '@deepseek-ai', 'dsh')
@@ -29,6 +31,7 @@ if (existsSync(nodeExe)) {
   try {
     const v = execFileSync(nodeExe, ['--version'], { encoding: 'utf8' }).trim()
     must('内置 Node 可执行', true, v)
+    must('内置 Node 版本与 package.json 一致', v === expectedNode, `期望 ${expectedNode}，实际 ${v}`)
   } catch (error) {
     must('内置 Node 可执行', false, error.message)
   }

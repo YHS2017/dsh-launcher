@@ -101,6 +101,8 @@ const packageDirs = []
 const collectPackages = nmDir => {
   for (const entry of readdirSync(nmDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue
+    // `.bin` 等点开头的是 npm 的元数据目录，不是依赖包。
+    if (entry.name.startsWith('.')) continue
     const full = join(nmDir, entry.name)
     if (entry.name.startsWith('@')) {
       // 作用域目录本身不是包，下一层才是。

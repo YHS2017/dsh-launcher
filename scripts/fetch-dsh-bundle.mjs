@@ -18,6 +18,8 @@ if (existsSync(join(packageRoot, 'lib', 'bin.js'))) {
   }
 }
 
+// 版本变化时整棵清空重装，避免旧版本残留的包混进新依赖树。
+rmSync(target, { recursive: true, force: true })
 mkdirSync(target, { recursive: true })
 writeFileSync(
   join(target, 'package.json'),

@@ -90,11 +90,11 @@ npm run pack:dir   # 只出目录、不压缩，迭代时用
 
 ### 为什么 extraResources 要排掉那么多文件
 
-`resources/dsh-bundled` 源树有 29434 个文件。其中约六成是 sourcemap、TypeScript 类型声明与源码、文档和测试目录，Node 运行期一律不读。`electron-builder.yml` 把它们排掉后，装进包里的只剩 **10235 个文件（107MB）**——少 19185 个、86MB。这里的收益主要不是体积而是**文件数**，因为每个文件的写入都要单独过一遍实时杀毒。
+`resources/dsh-bundled` 源树有 43399 个文件。其中约三分之二是 sourcemap、TypeScript 类型声明与源码、文档和测试目录，Node 运行期一律不读。`electron-builder.yml` 把它们排掉后，装进包里的只剩 **14638 个文件（426MB）**——少 28761 个、234MB。这里的收益主要不是体积而是**文件数**，因为每个文件的写入都要单独过一遍实时杀毒。
 
 许可证文件必须留：依赖树里的 MIT/BSD/Apache 都要求再分发时附上全文与版权声明。`!**/*.md` 会连 `LICENSE.md` 一起排掉，所以 filter 末尾有一条把 `LICENSE`/`LICENCE`/`COPYING`/`NOTICE` 捞回来——electron-builder 的 filter 是后面的模式可以翻转前面的结论，那条的位置不能往前挪。
 
-排 `*.ts` 这一条值得留个记录：Node 24 默认开启类型擦除，是能直接跑 `.ts` 的。已核对依赖树里 484 个 `package.json`，指向 `.ts` 的入口只出现在 `browser` 字段（bundler 约定，Node 不读）和 `source`／`@zod/source` 之类自定义 export 条件里（Node 不激活），解析一律落到编译后的 JS。
+排 `*.ts` 这一条值得留个记录：Node 24 默认开启类型擦除，是能直接跑 `.ts` 的。已核对依赖树里 816 个 `package.json`，指向 `.ts` 的入口只出现在 `browser` 字段（bundler 约定，Node 不读）和 `source`／`@zod/source` 之类自定义 export 条件里（Node 不激活），解析一律落到编译后的 JS。
 
 **按目录名排除有个坑**：`node_modules` 下同名的目录既可能是包内的测试目录，也可能正好是一个真实依赖包。`spec` 就踩过——`@standard-schema/spec` 是真实依赖，`!**/spec/**` 把它整个清空（只剩被许可证规则捞回的 `LICENSE`），而打包零报错、体积正常、`dsh --version` 也照常通过，只有运行到用它的代码路径才会炸。这类错误由 `npm run check:bundled-dsh` 的第 4 项拦住，判据是「每个包目录都必须还有 `package.json`」。
 

@@ -13,9 +13,21 @@ const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const version = manifest.dshLauncher.nodeVersion
 const target = join(root, 'resources', 'runtime', 'node')
 
-if (existsSync(join(target, 'node.exe'))) {
-  console.log(`Node 运行时已存在，跳过下载：${target}`)
-  process.exit(0)
+const nodeExe = join(target, 'node.exe')
+if (existsSync(nodeExe)) {
+  let installed
+  try {
+    installed = execFileSync(nodeExe, ['--version'], { encoding: 'utf8' }).trim()
+  } catch {
+    installed = undefined
+  }
+  if (installed === `v${version}`) {
+    console.log(`Node 运行时已是 v${version}，跳过下载：${target}`)
+    process.exit(0)
+  }
+  // 只看到 node.exe 就跳过会让 package.json 里升级的 nodeVersion 永远不生效，
+  // 内置运行时停留在旧版本，直到有人手工删掉 resources/runtime/node。
+  console.log(`内置 Node 为 ${installed ?? '未知版本'}，目标 v${version}，重新下载`)
 }
 
 const name = `node-v${version}-win-x64`
